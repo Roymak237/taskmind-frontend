@@ -59,6 +59,10 @@ pipeline {
                         echo('Flutter inputs did not change. Reusing the last release APK.')
                     }
 
+                    def siteApkPath = 'taskmind-frontend/site/downloads/taskmind.apk'
+                    if (fileExists(siteApkPath)) {
+                        sh "docker exec -u 0 kamergo_jenkins chmod a+rw '${env.WORKSPACE}/${siteApkPath}'"
+                    }
                     sh "mkdir -p taskmind-frontend/site/downloads && cp '${apkPath}' taskmind-frontend/site/downloads/taskmind.apk"
                 }
             }
