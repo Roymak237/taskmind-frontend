@@ -9,12 +9,18 @@ class WorkflowRepository {
   final ApiClient _apiClient;
   Dio get _dio => _apiClient.dio;
 
-  Future<List<Workflow>> list({String search = '', WorkflowPlatform? platform}) async {
+  Future<List<Workflow>> list({
+    String search = '',
+    WorkflowPlatform? platform,
+  }) async {
     try {
-      final response = await _dio.get<List<dynamic>>('/workflows', queryParameters: {
-        if (search.trim().isNotEmpty) 'search': search.trim(),
-        if (platform != null) 'platform': platform.value,
-      });
+      final response = await _dio.get<List<dynamic>>(
+        '/workflows',
+        queryParameters: {
+          if (search.trim().isNotEmpty) 'search': search.trim(),
+          if (platform != null) 'platform': platform.value,
+        },
+      );
       return (response.data ?? const [])
           .map((json) => Workflow.fromJson(json as Map<String, dynamic>))
           .toList(growable: false);
@@ -34,7 +40,10 @@ class WorkflowRepository {
 
   Future<Workflow> create(Map<String, dynamic> payload) async {
     try {
-      final response = await _dio.post<Map<String, dynamic>>('/workflows', data: payload);
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/workflows',
+        data: payload,
+      );
       return Workflow.fromJson(response.data!);
     } on DioException catch (error) {
       throw WorkflowApiException.fromDio(error);
@@ -43,7 +52,10 @@ class WorkflowRepository {
 
   Future<Workflow> update(int id, Map<String, dynamic> payload) async {
     try {
-      final response = await _dio.put<Map<String, dynamic>>('/workflows/$id', data: payload);
+      final response = await _dio.put<Map<String, dynamic>>(
+        '/workflows/$id',
+        data: payload,
+      );
       return Workflow.fromJson(response.data!);
     } on DioException catch (error) {
       throw WorkflowApiException.fromDio(error);
@@ -57,6 +69,29 @@ class WorkflowRepository {
       throw WorkflowApiException.fromDio(error);
     }
   }
+
+  Future<Map<String, dynamic>> exportWorkflow(int id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/workflows/$id/export',
+      );
+      return response.data!;
+    } on DioException catch (error) {
+      throw WorkflowApiException.fromDio(error);
+    }
+  }
+
+  Future<Workflow> importWorkflow(Map<String, dynamic> document) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/workflows/import',
+        data: document,
+      );
+      return Workflow.fromJson(response.data!);
+    } on DioException catch (error) {
+      throw WorkflowApiException.fromDio(error);
+    }
+  }
 }
 
 class WorkflowApiException implements Exception {
@@ -66,7 +101,8 @@ class WorkflowApiException implements Exception {
   factory WorkflowApiException.fromDio(DioException error) {
     final body = error.response?.data;
     final detail = body is Map<String, dynamic> ? body['detail'] : null;
-    if (detail is String && detail.isNotEmpty) return WorkflowApiException(detail);
+    if (detail is String && detail.isNotEmpty)
+      return WorkflowApiException(detail);
     if (detail is List) {
       final messages = detail
           .whereType<Map<String, dynamic>>()

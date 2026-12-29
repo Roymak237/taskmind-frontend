@@ -1,0 +1,3 @@
+<resources>
+    <string name="native_teaching_accessibility_description">When you start a teaching session, TaskMind observes clicks, text changes, scrolling, and screen changes in the app you selected. Capture is limited to that app and stops when you finish. Password fields are excluded.</string>
+</resources>

@@ -12,7 +12,9 @@ import 'package:taskmind/repositories/workflow_repository.dart';
 import 'package:taskmind/core/network/api_client.dart';
 
 void main() {
-  testWidgets('user can create, edit, navigate to, and delete a workflow', (tester) async {
+  testWidgets('user can create, edit, navigate to, and delete a workflow', (
+    tester,
+  ) async {
     final repository = _FakeWorkflowRepository();
     await tester.binding.setSurfaceSize(const Size(1024, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -30,11 +32,15 @@ void main() {
     await tester.tap(find.text('Create workflow').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Register Vendor');
-    await tester.enterText(find.byType(TextFormField).at(1), 'Adds a vendor record.');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Adds a vendor record.',
+    );
     await tester.enterText(find.byType(TextFormField).at(2), 'Vendor Portal');
     await tester.tap(find.widgetWithText(OutlinedButton, 'Add step'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'Add Vendor');
+    await tester.ensureVisible(find.text('Save workflow'));
     await tester.tap(find.text('Save workflow'));
     await tester.pumpAndSettle();
 
@@ -46,10 +52,22 @@ void main() {
     expect(find.text('Workflow details'), findsOneWidget);
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, 'Register Supplier');
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Register Supplier',
+    );
+    await tester.ensureVisible(find.text('Save changes'));
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(find.text('Register Supplier'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Run workflow'));
+    await tester.tap(find.text('Run workflow'));
+    await tester.pumpAndSettle();
+    expect(find.text('Execute workflows'), findsWidgets);
+    expect(find.text('Register Supplier'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -65,7 +83,9 @@ void main() {
     expect(find.text('Your workflow library is empty'), findsOneWidget);
   });
 
-  testWidgets('workflow library shows backend loading and error states', (tester) async {
+  testWidgets('workflow library shows backend loading and error states', (
+    tester,
+  ) async {
     final completer = Completer<List<Workflow>>();
     final repository = _FakeWorkflowRepository(listFuture: completer.future);
     await tester.pumpWidget(_app(repository, const WorkflowLibraryScreen()));
@@ -78,10 +98,14 @@ void main() {
     expect(find.textContaining('Backend unavailable'), findsOneWidget);
   });
 
-  testWidgets('dashboard opens workflow library on a phone-sized layout', (tester) async {
+  testWidgets('dashboard opens workflow library on a phone-sized layout', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_app(_FakeWorkflowRepository(), const DashboardScreen()));
+    await tester.pumpWidget(
+      _app(_FakeWorkflowRepository(), const DashboardScreen()),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Open navigation menu'));
@@ -114,18 +138,24 @@ class _FakeWorkflowRepository extends WorkflowRepository {
   int _nextId = 1;
 
   @override
-  Future<List<Workflow>> list({String search = '', WorkflowPlatform? platform}) async {
+  Future<List<Workflow>> list({
+    String search = '',
+    WorkflowPlatform? platform,
+  }) async {
     final pending = listFuture;
     if (pending != null) return pending;
     return workflows.where((workflow) {
-      final matchesSearch = workflow.name.toLowerCase().contains(search.toLowerCase());
+      final matchesSearch = workflow.name.toLowerCase().contains(
+        search.toLowerCase(),
+      );
       final matchesPlatform = platform == null || workflow.platform == platform;
       return matchesSearch && matchesPlatform;
     }).toList();
   }
 
   @override
-  Future<Workflow> get(int id) async => workflows.firstWhere((workflow) => workflow.id == id);
+  Future<Workflow> get(int id) async =>
+      workflows.firstWhere((workflow) => workflow.id == id);
 
   @override
   Future<Workflow> create(Map<String, dynamic> payload) async {
@@ -139,30 +169,43 @@ class _FakeWorkflowRepository extends WorkflowRepository {
   Future<Workflow> update(int id, Map<String, dynamic> payload) async {
     final index = workflows.indexWhere((workflow) => workflow.id == id);
     final existing = workflows[index];
-    final updated = _fromPayload(id, {
-      'name': existing.name,
-      'description': existing.description,
-      'platform': existing.platform.value,
-      'application_name': existing.applicationName,
-      'status': existing.status,
-      'steps': [for (final step in existing.steps) step.toJson()],
-      ...payload,
-    }, existing.createdAt, DateTime.now());
+    final updated = _fromPayload(
+      id,
+      {
+        'name': existing.name,
+        'description': existing.description,
+        'platform': existing.platform.value,
+        'application_name': existing.applicationName,
+        'status': existing.status,
+        'steps': [for (final step in existing.steps) step.toJson()],
+        ...payload,
+      },
+      existing.createdAt,
+      DateTime.now(),
+    );
     workflows[index] = updated;
     return updated;
   }
 
   @override
-  Future<void> delete(int id) async => workflows.removeWhere((workflow) => workflow.id == id);
+  Future<void> delete(int id) async =>
+      workflows.removeWhere((workflow) => workflow.id == id);
 
-  Workflow _fromPayload(int id, Map<String, dynamic> payload, DateTime created, DateTime updated) => Workflow(
+  Workflow _fromPayload(
+    int id,
+    Map<String, dynamic> payload,
+    DateTime created,
+    DateTime updated,
+  ) => Workflow(
     id: id,
     name: payload['name'] as String,
     description: payload['description'] as String?,
     platform: WorkflowPlatform.fromValue(payload['platform'] as String),
     applicationName: payload['application_name'] as String,
     status: payload['status'] as String,
-    steps: (payload['steps'] as List<dynamic>).map((step) => WorkflowStep.fromJson(step as Map<String, dynamic>)).toList(),
+    steps: (payload['steps'] as List<dynamic>)
+        .map((step) => WorkflowStep.fromJson(step as Map<String, dynamic>))
+        .toList(),
     createdAt: created,
     updatedAt: updated,
   );

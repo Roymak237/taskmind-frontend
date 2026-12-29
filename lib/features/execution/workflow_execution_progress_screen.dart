@@ -178,7 +178,7 @@ class _WorkflowExecutionProgressScreenState extends ConsumerState<WorkflowExecut
                       ),
                     ),
                 ],
-              )))),
+              ))),
             ],
             if (item.isFinished) ...[
               const SizedBox(height: 24),
@@ -187,7 +187,7 @@ class _WorkflowExecutionProgressScreenState extends ConsumerState<WorkflowExecut
               ]),
             ],
           ]),
-        ))),
+        )),
       );
     }));
   }

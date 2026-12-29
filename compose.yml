@@ -1,0 +1,38 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:6088:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      args:
+        TASKMIND_API_URL: /
+    expose:
+      - "80"
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../taskmind-backend
+    env_file:
+      - ../taskmind-backend/.env.vps
+    volumes:
+      - backend-data:/data
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:
+  backend-data:

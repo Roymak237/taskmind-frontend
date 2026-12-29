@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1215">
+  <meta name="description" content="Teach TaskMind a routine, review its steps, and run it from the web or your Android phone.">
+  <title>TaskMind — your routines, your control</title>
+  <link rel="icon" type="image/png" href="/taskmind.png">
+  <style>
+    :root { color-scheme: dark; --bg:#0b1215; --line:#25363b; --text:#f4f8f6; --muted:#9aadaa; --mint:#80e3c0; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 72% 4%,#15352d 0,transparent 34%),var(--bg); color:var(--text); font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    a { color:inherit; text-decoration:none; }
+    .wrap { width:min(1080px,calc(100% - 40px)); margin:auto; }
+    header { height:84px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #ffffff12; }
+    .brand { display:flex; align-items:center; gap:11px; font-size:19px; font-weight:750; letter-spacing:-.04em; }
+    .brand img { width:38px; height:38px; border-radius:12px; }
+    nav { display:flex; align-items:center; gap:24px; color:var(--muted); font-size:14px; }
+    nav a:hover { color:var(--mint); }
+    .hero { display:grid; grid-template-columns:1.1fr .9fr; gap:72px; align-items:center; padding:86px 0 72px; }
+    .eyebrow { display:inline-flex; align-items:center; gap:8px; border:1px solid #80e3c044; background:#80e3c00b; border-radius:999px; padding:5px 12px; color:var(--mint); font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .dot { width:7px; height:7px; background:var(--mint); border-radius:50%; box-shadow:0 0 14px var(--mint); }
+    h1 { max-width:650px; margin:22px 0 18px; font-size:clamp(42px,6vw,68px); line-height:1.04; letter-spacing:-.065em; }
+    h1 span { color:var(--mint); }
+    .intro { max-width:540px; color:#b4c0bd; font-size:18px; }
+    .actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:30px; }
+    .button { min-height:50px; display:inline-flex; align-items:center; justify-content:center; gap:10px; padding:0 19px; border-radius:13px; font-weight:730; transition:transform .15s,background .15s; }
+    .button:hover { transform:translateY(-2px); }
+    .primary { color:#07130f; background:var(--mint); }
+    .secondary { background:#182529; border:1px solid #31444a; }
+    .secondary:hover { background:#203237; }
+    .download-note { color:#82918e; font-size:12px; margin-top:12px; }
+    .preview { padding:22px; border:1px solid #ffffff18; border-radius:24px; background:linear-gradient(145deg,#18262a,#10191c 70%); box-shadow:0 28px 90px #0008; transform:rotate(1.5deg); }
+    .preview-top { display:flex; align-items:center; justify-content:space-between; padding-bottom:17px; border-bottom:1px solid #ffffff12; color:#a7b7b2; font-size:12px; }
+    .live { color:var(--mint); background:#80e3c014; border-radius:8px; padding:4px 9px; }
+    .routine { display:flex; gap:13px; align-items:center; margin-top:19px; padding:15px; border:1px solid #ffffff10; background:#ffffff05; border-radius:15px; }
+    .routine-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:12px; background:#80e3c018; color:var(--mint); font-size:20px; }
+    .routine b { display:block; font-size:14px; }
+    .routine small { color:#94a39f; font-size:12px; }
+    .step { display:flex; align-items:center; gap:11px; padding:12px 8px 0; color:#b8c5c1; font-size:13px; }
+    .step i { display:grid; place-items:center; width:22px; height:22px; border:1px solid #416257; border-radius:50%; color:var(--mint); font-size:11px; font-style:normal; }
+    .approval { margin-top:20px; border-radius:12px; padding:12px 14px; background:#80e3c010; border:1px solid #80e3c02c; color:#c7e9dc; font-size:12px; }
+    .section { padding:18px 0 86px; }
+    .section h2 { margin:0 0 8px; font-size:28px; letter-spacing:-.04em; }
+    .section-lead { color:var(--muted); margin:0 0 25px; }
+    .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:15px; }
+    .card { padding:22px; border:1px solid var(--line); background:#111b1eaa; border-radius:17px; }
+    .card .num { color:var(--mint); font-size:12px; font-weight:800; letter-spacing:.12em; }
+    .card h3 { margin:10px 0 5px; font-size:16px; }
+    .card p { margin:0; color:var(--muted); font-size:14px; }
+    .closing { display:flex; justify-content:space-between; align-items:center; gap:24px; margin:0 0 70px; padding:25px 28px; border:1px solid #80e3c02e; background:linear-gradient(100deg,#102620,#122024); border-radius:20px; }
+    .closing h2 { margin:0; font-size:22px; }
+    .closing p { margin:4px 0 0; color:var(--muted); font-size:14px; }
+    footer { border-top:1px solid #ffffff12; padding:22px 0 32px; color:#81908d; font-size:12px; }
+    @media(max-width:760px) { .hero { grid-template-columns:1fr; gap:38px; padding:56px 0 55px; } .preview { transform:none; } .cards { grid-template-columns:1fr; } nav { gap:13px; } nav a:first-child { display:none; } .closing { align-items:flex-start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/" aria-label="TaskMind home"><img src="/taskmind.png" alt=""><span>TaskMind</span></a>
+    <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="/downloads/taskmind.apk">Android APK</a><a href="/app/">Open web app ↗</a></nav>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> Your routines, your control</div>
+        <h1>Teach a task once.<br><span>Make it yours.</span></h1>
+        <p class="intro">Capture the steps you take in an app, turn them into a workflow, and run them again from the web or your Android phone.</p>
+        <div class="actions"><a class="button primary" href="/app/">Open TaskMind Web <span aria-hidden="true">→</span></a><a class="button secondary" href="/downloads/taskmind.apk" download>Download Android APK <span aria-hidden="true">↓</span></a></div>
+        <p class="download-note">Android install: open the downloaded APK and allow installs from your browser if prompted.</p>
+      </div>
+      <div class="preview" aria-label="Example TaskMind workflow preview">
+        <div class="preview-top"><span>WORKFLOW PREVIEW</span><span class="live">Ready to review</span></div>
+        <div class="routine"><span class="routine-icon">✦</span><div><b>Morning check-in</b><small>Phone routine · 4 steps</small></div></div>
+        <div class="step"><i>1</i> Open your daily app</div><div class="step"><i>2</i> Review today’s items</div><div class="step"><i>3</i> Fill in your saved details</div>
+        <div class="approval">TaskMind asks you to review before a workflow runs.</div>
+      </div>
+    </section>
+    <section class="section" id="how-it-works">
+      <h2>From routine to repeatable workflow</h2><p class="section-lead">You choose what TaskMind learns and when it runs.</p>
+      <div class="cards">
+        <article class="card"><span class="num">01 / CAPTURE</span><h3>Show the steps</h3><p>Teach TaskMind a browser or Android task by recording the actions you take.</p></article>
+        <article class="card"><span class="num">02 / PERSONALIZE</span><h3>Review and edit</h3><p>Turn captured events into clear steps and fill in values you want to change next time.</p></article>
+        <article class="card"><span class="num">03 / RUN</span><h3>Stay in control</h3><p>Launch a workflow when you need it and confirm before it acts on your device.</p></article>
+      </div>
+    </section>
+    <section class="closing"><div><h2>Start with one task you do often.</h2><p>Use TaskMind in your browser or install it on Android.</p></div><div class="actions" style="margin:0"><a class="button primary" href="/app/">Launch web app</a><a class="button secondary" href="/downloads/taskmind.apk" download>Get Android APK</a></div></section>
+  </main>
+  <footer><div class="wrap">TaskMind · Capture, review, and run your workflows.</div></footer>
+</body>
+</html>

@@ -9,6 +9,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/network/api_client.dart';
 import '../../models/workflow.dart';
 import '../../providers/workflow_providers.dart';
+import 'native_android_teaching_screen.dart';
 import 'workflow_draft_review_screen.dart';
 
 class TeachingScreen extends ConsumerStatefulWidget {
@@ -32,13 +33,22 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
   Timer? _eventPollTimer;
   Future<void> _pendingEventWrite = Future<void>.value();
 
+  // Teaching mode: 0 = Browser, 1 = Native Android
+  int _teachingMode = 0;
+
   Future<void> _request(String path, {Map<String, dynamic>? data}) async {
     if (!mounted) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final client = ref.read(apiClientProvider);
       _apiClient = client;
-      final response = await client.dio.post<Map<String, dynamic>>(path, data: data);
+      final response = await client.dio.post<Map<String, dynamic>>(
+        path,
+        data: data,
+      );
       if (mounted) {
         setState(() {
           _session = response.data;
@@ -50,23 +60,46 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
           }
         });
       }
-    } catch (e) { if (mounted) setState(() => _error = 'Request failed: $e'); }
-    finally { if (mounted) setState(() => _busy = false); }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Request failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _start() async {
     final isWindows = defaultTargetPlatform == TargetPlatform.windows;
-    final consent = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Before teaching'),
-      content: Text('TaskMind will store browser interaction events you perform, including accessible target names and non-sensitive input. ${isWindows ? 'A separate visible browser window will open.' : 'The website will open inside TaskMind.'} Recognized password, credential, and payment fields are redacted. Avoid entering sensitive information and teach only non-sensitive tasks.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('I consent')),
-      ],
-    ));
+    final consent = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Before teaching'),
+        content: Text(
+          'TaskMind will store browser interaction events you perform, including accessible target names and non-sensitive input. ${isWindows ? 'A separate visible browser window will open.' : 'The website will open inside TaskMind.'} Recognized password, credential, and payment fields are redacted. Avoid entering sensitive information and teach only non-sensitive tasks.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('I consent'),
+          ),
+        ],
+      ),
+    );
     if (consent == true) {
-      final platform = defaultTargetPlatform == TargetPlatform.windows ? 'windows' : 'android';
-      await _request('/api/v1/teaching-sessions', data: {'platform': platform, 'target_context': {}, 'consent_confirmed': true});
+      // Browser workflows use the browser executor on every client platform.
+      // Native Android teaching has its own screen and explicit platform path.
+      const platform = 'browser';
+      await _request(
+        '/api/v1/teaching-sessions',
+        data: {
+          'platform': platform,
+          'target_context': {},
+          'consent_confirmed': true,
+        },
+      );
       if (_session != null) {
         if (mounted) {
           setState(() {
@@ -94,24 +127,46 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
   Future<void> _startObserver(String url) async {
     final uri = _normalizeWebsiteUrl(url);
     if (uri == null) {
-      setState(() => _error = 'Enter a valid website URL starting with http:// or https://.');
+      setState(
+        () => _error =
+            'Enter a valid website URL starting with http:// or https://.',
+      );
       return;
     }
     final targetUrl = uri.toString();
-    setState(() { _busy = true; _error = null; _pageError = null; _pageProgress = 0; });
+    setState(() {
+      _busy = true;
+      _error = null;
+      _pageError = null;
+      _pageProgress = 0;
+    });
     try {
-      final isWindows = _session?['platform'] == 'windows';
+      final isWindows = defaultTargetPlatform == TargetPlatform.windows;
       final action = isWindows ? 'start-observer' : 'target';
-      await ref.read(apiClientProvider).dio.post(
-        '/api/v1/teaching-sessions/${_session!['id']}/$action',
-        data: {'target_url': targetUrl},
-      );
+      await ref
+          .read(apiClientProvider)
+          .dio
+          .post(
+            '/api/v1/teaching-sessions/${_session!['id']}/$action',
+            data: {'target_url': targetUrl},
+          );
       if (!isWindows) await _initializeWebView(targetUrl);
-      if (mounted) setState(() { _targetUrl = targetUrl; _observerStarted = true; _desktopObserver = isWindows; });
+      if (mounted)
+        setState(() {
+          _targetUrl = targetUrl;
+          _observerStarted = true;
+          _desktopObserver = isWindows;
+        });
       _startEventPolling();
-      debugPrint('[TaskMind] Observer started for $targetUrl, session=${_session!['id']}');
-    } catch (e) { if (mounted) setState(() => _error = 'Failed to start browser observer: $e'); }
-    finally { if (mounted) setState(() => _busy = false); }
+      debugPrint(
+        '[TaskMind] Observer started for $targetUrl, session=${_session!['id']}',
+      );
+    } catch (e) {
+      if (mounted)
+        setState(() => _error = 'Failed to start browser observer: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _initializeWebView(String url) async {
@@ -125,32 +180,41 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
         _handleCapturedEvent(message.message);
       },
     );
-    await controller.setNavigationDelegate(NavigationDelegate(
-      onPageStarted: (_) {
-        if (mounted) setState(() { _pageError = null; _pageProgress = 0; });
-      },
-      onProgress: (progress) {
-        if (mounted) setState(() => _pageProgress = progress);
-      },
-      onPageFinished: (String _) {
-        if (mounted) setState(() => _pageProgress = 100);
-        _injectCaptureScript();
-        debugPrint('[TaskMind] Page finished, capture script injected');
-      },
-      onWebResourceError: (WebResourceError error) {
-        if (error.isForMainFrame == true && mounted) {
-          setState(() => _pageError = error.description);
-        }
-      },
-      onNavigationRequest: (_) => NavigationDecision.navigate,
-    ));
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onPageStarted: (_) {
+          if (mounted)
+            setState(() {
+              _pageError = null;
+              _pageProgress = 0;
+            });
+        },
+        onProgress: (progress) {
+          if (mounted) setState(() => _pageProgress = progress);
+        },
+        onPageFinished: (String _) {
+          if (mounted) setState(() => _pageProgress = 100);
+          _injectCaptureScript();
+          debugPrint('[TaskMind] Page finished, capture script injected');
+        },
+        onWebResourceError: (WebResourceError error) {
+          if (error.isForMainFrame == true && mounted) {
+            setState(() => _pageError = error.description);
+          }
+        },
+        onNavigationRequest: (_) => NavigationDecision.navigate,
+      ),
+    );
     await controller.loadRequest(Uri.parse(url));
   }
 
   Future<void> _retryPage() async {
     final controller = _webViewController;
     if (controller == null) return;
-    setState(() { _pageError = null; _pageProgress = 0; });
+    setState(() {
+      _pageError = null;
+      _pageProgress = 0;
+    });
     await controller.reload();
   }
 
@@ -299,13 +363,17 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
 
   void _handleCapturedEvent(String message) {
     if (!mounted || _session?['status'] != 'recording') return;
-    debugPrint('[TaskMind] JS channel message received: ${message.length} chars');
+    debugPrint(
+      '[TaskMind] JS channel message received: ${message.length} chars',
+    );
     try {
       final event = jsonDecode(message) as Map<String, dynamic>;
       setState(() {
         _capturedEvents.add(event);
       });
-      _pendingEventWrite = _pendingEventWrite.then((_) => _sendEventToBackend(event));
+      _pendingEventWrite = _pendingEventWrite.then(
+        (_) => _sendEventToBackend(event),
+      );
     } catch (e) {
       debugPrint('Failed to parse captured event: $e');
     }
@@ -318,12 +386,16 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
     try {
       await client.dio.post(
         '/api/v1/teaching-sessions/$sessionId/events',
-        data: event,
+        data: [event],
       );
       debugPrint('[TaskMind] Event sent to backend: ${event['event_type']}');
     } catch (e) {
       debugPrint('Failed to send event: $e');
-      if (mounted) setState(() => _error = 'An event could not be saved. Check the backend connection and retry the page.');
+      if (mounted)
+        setState(
+          () => _error =
+              'An event could not be saved. Check the backend connection and retry the page.',
+        );
     }
   }
 
@@ -348,8 +420,26 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
       final events = (response.data?['events'] as List<dynamic>?) ?? [];
       if (!mounted) return;
       setState(() {
-        _capturedEvents.clear();
-        _capturedEvents.addAll(events.cast<Map<String, dynamic>>());
+        // Merge backend events with locally captured ones (by event_id) so
+        // in-flight events are not wiped by a poll that races the POST.
+        final byId = <String, Map<String, dynamic>>{};
+        for (final e in events.cast<Map<String, dynamic>>()) {
+          final id = e['event_id']?.toString() ?? e['id']?.toString();
+          if (id != null) byId[id] = e;
+        }
+        for (final e in _capturedEvents) {
+          final id = e['event_id']?.toString() ?? e['id']?.toString();
+          if (id != null && !byId.containsKey(id)) byId[id] = e;
+        }
+        final merged = byId.values.toList()
+          ..sort(
+            (a, b) => ((a['sequence'] as int?) ?? 0).compareTo(
+              (b['sequence'] as int?) ?? 0,
+            ),
+          );
+        _capturedEvents
+          ..clear()
+          ..addAll(merged);
       });
     } catch (e) {
       debugPrint('Failed to poll events: $e');
@@ -357,24 +447,32 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
   }
 
   Future<void> _pause() async {
-    await _webViewController?.runJavaScript('window.__taskmind_capture = false;');
+    await _webViewController?.runJavaScript(
+      'window.__taskmind_capture = false;',
+    );
     await _pendingEventWrite;
     await _request('/api/v1/teaching-sessions/${_session!['id']}/pause');
     if (_session?['status'] == 'recording') {
-      await _webViewController?.runJavaScript('window.__taskmind_capture = true;');
+      await _webViewController?.runJavaScript(
+        'window.__taskmind_capture = true;',
+      );
     }
   }
 
   Future<void> _resume() async {
     await _request('/api/v1/teaching-sessions/${_session!['id']}/resume');
     if (_session?['status'] == 'recording') {
-      await _webViewController?.runJavaScript('window.__taskmind_capture = true;');
+      await _webViewController?.runJavaScript(
+        'window.__taskmind_capture = true;',
+      );
     }
   }
 
   Future<void> _finish() async {
     _eventPollTimer?.cancel();
-    await _webViewController?.runJavaScript('window.__taskmind_capture = false;');
+    await _webViewController?.runJavaScript(
+      'window.__taskmind_capture = false;',
+    );
     await _pendingEventWrite;
     await _request('/api/v1/teaching-sessions/${_session!['id']}/finish');
     if (_session?['status'] == 'finished' && mounted) {
@@ -385,12 +483,18 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
   Future<void> _reviewWorkflowDraft() async {
     final sessionId = _session?['id'] as String?;
     if (sessionId == null) return;
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => WorkflowDraftReviewScreen(sessionId: sessionId),
-    ));
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => WorkflowDraftReviewScreen(sessionId: sessionId),
+      ),
+    );
     if (saved == true && mounted) {
       ref.invalidate(workflowListProvider(const WorkflowFilter()));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reviewed workflow saved. It is not executable yet.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reviewed workflow saved. It is not executable yet.'),
+        ),
+      );
     }
   }
 
@@ -408,13 +512,19 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
     _eventPollTimer?.cancel();
     final sessionId = _session?['id'] as String?;
     final client = _apiClient;
-    if (sessionId != null && client != null && _session?['status'] != 'finished') {
+    if (sessionId != null &&
+        client != null &&
+        _session?['status'] != 'finished') {
       // The WebView is being torn down with this screen. Calling its platform
       // controller during element deactivation can race native view disposal.
       // Finish the session on the backend; WebView disposal stops page capture.
-      unawaited(_finishQuietly(
-        () async => await client.dio.post<void>('/api/v1/teaching-sessions/$sessionId/finish'),
-      ));
+      unawaited(
+        _finishQuietly(
+          () async => await client.dio.post<void>(
+            '/api/v1/teaching-sessions/$sessionId/finish',
+          ),
+        ),
+      );
     }
     super.dispose();
   }
@@ -424,12 +534,262 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
     final session = _session;
     final status = session?['status'] as String?;
 
+    // When the embedded Android browser is active it must own the full
+    // gesture area. A scrolling parent (ListView) steals vertical drags
+    // from the WebView, which makes scrolling the taught page impossible.
+    if (_teachingMode == 0 &&
+        _observerStarted &&
+        !_desktopObserver &&
+        _webViewController != null) {
+      return _buildObserverLayout(context, session, status);
+    }
+
+    // Show native Android teaching screen when mode is 1
+    if (_teachingMode == 1) {
+      return const NativeAndroidTeachingScreen();
+    }
+
+    return _buildFormLayoutWithModeSelector(context, session, status);
+  }
+
+  Widget _buildFormLayoutWithModeSelector(
+    BuildContext context,
+    Map<String, dynamic>? session,
+    String? status,
+  ) {
+    return Column(
+      children: [
+        // Mode selector
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment<int>(
+                value: 0,
+                label: Text('Browser'),
+                icon: Icon(Icons.web_rounded),
+              ),
+              ButtonSegment<int>(
+                value: 1,
+                label: Text('Native Android'),
+                icon: Icon(Icons.phone_android_rounded),
+              ),
+            ],
+            selected: {_teachingMode},
+            onSelectionChanged: (selection) =>
+                setState(() => _teachingMode = selection.first),
+            style: ButtonStyle(
+              padding: WidgetStateProperty.all(
+                const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Delegate to the original form layout
+        Expanded(child: _buildFormLayout(context, session, status)),
+      ],
+    );
+  }
+
+  Widget _buildObserverLayout(
+    BuildContext context,
+    Map<String, dynamic>? session,
+    String? status,
+  ) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Session status: ${status ?? 'not started'}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Browser Observer · ${_capturedEvents.length} event${_capturedEvents.length == 1 ? '' : 's'} captured',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).hintColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton(
+                onPressed: _busy ? null : _pause,
+                child: const Text('Pause'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _busy ? null : _finish,
+                child: const Text('Finish'),
+              ),
+            ],
+          ),
+        ),
+        if (_busy) const LinearProgressIndicator(),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              margin: EdgeInsets.zero,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  WebViewWidget(controller: _webViewController!),
+                  if (_pageProgress < 100 && _pageError == null)
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: LinearProgressIndicator(
+                        value: _pageProgress == 0 ? null : _pageProgress / 100,
+                      ),
+                    ),
+                  if (_pageError != null)
+                    ColoredBox(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 420),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.public_off_rounded,
+                                  size: 42,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'This page could not be opened',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Check the URL and connection, then retry. Some websites block embedded browsers.',
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _pageError!,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context).hintColor,
+                                      ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 16),
+                                FilledButton.icon(
+                                  onPressed: _retryPage,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Container(
+          height: 170,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Captured events (${_capturedEvents.length})',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: _capturedEvents.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Interact with the browser above to capture events.',
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: _capturedEvents.length,
+                            itemBuilder: (context, index) {
+                              final item = _capturedEvents[index];
+                              return ListTile(
+                                dense: true,
+                                leading: CircleAvatar(
+                                  radius: 14,
+                                  child: Text(
+                                    '${item['sequence'] ?? index + 1}',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                ),
+                                title: Text(
+                                  '${item['event_type'] ?? 'unknown'} · ${item['target']?['name'] ?? 'Unlabeled target'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  '${item['application_context']?['name'] ?? 'Unknown app'} · ${item['timestamp'] ?? ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormLayout(
+    BuildContext context,
+    Map<String, dynamic>? session,
+    String? status,
+  ) {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Teach a browser workflow', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          'Teach a browser workflow',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
-        const Text('Enter a URL and perform the task in the TaskMind browser. Windows opens a separate visible browser window; Android uses the embedded browser. Supported interactions are stored in this session.'),
+        const Text(
+          'Enter a URL and perform the task in the TaskMind browser. Windows opens a separate visible browser window; Android uses the embedded browser. Supported interactions are stored in this session.',
+        ),
         const SizedBox(height: 18),
 
         Card(
@@ -438,59 +798,83 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Session status: ${status ?? 'not started'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  'Session status: ${status ?? 'not started'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 14),
-                Wrap(spacing: 10, runSpacing: 8, children: [
-                  if (session == null || status == 'finished')
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _start,
-                      icon: const Icon(Icons.fiber_manual_record),
-                      label: Text(status == 'finished' ? 'Teach another workflow' : 'Start teaching'),
-                    ),
-                  if (status == 'recording' && !_observerStarted) ...[
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : () => _showTargetUrlDialog(),
-                      icon: const Icon(Icons.web),
-                      label: const Text('Launch browser observer'),
-                    ),
-                    OutlinedButton(
-                      onPressed: _busy ? null : _pause,
-                      child: const Text('Pause'),
-                    ),
-                    FilledButton(
-                      onPressed: _busy ? null : _finish,
-                      child: const Text('Finish'),
-                    ),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    if (session == null || status == 'finished')
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _start,
+                        icon: const Icon(Icons.fiber_manual_record),
+                        label: Text(
+                          status == 'finished'
+                              ? 'Teach another workflow'
+                              : 'Start teaching',
+                        ),
+                      ),
+                    if (status == 'recording' && !_observerStarted) ...[
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _showTargetUrlDialog(),
+                        icon: const Icon(Icons.web),
+                        label: const Text('Launch browser observer'),
+                      ),
+                      OutlinedButton(
+                        onPressed: _busy ? null : _pause,
+                        child: const Text('Pause'),
+                      ),
+                      FilledButton(
+                        onPressed: _busy ? null : _finish,
+                        child: const Text('Finish'),
+                      ),
+                    ],
+                    if (status == 'recording' && _observerStarted) ...[
+                      OutlinedButton(
+                        onPressed: _busy ? null : _pause,
+                        child: const Text('Pause recording'),
+                      ),
+                      FilledButton(
+                        onPressed: _busy ? null : _finish,
+                        child: const Text('Finish teaching'),
+                      ),
+                    ],
+                    if (status == 'paused') ...[
+                      FilledButton(
+                        onPressed: _busy ? null : _resume,
+                        child: const Text('Resume'),
+                      ),
+                      OutlinedButton(
+                        onPressed: _busy ? null : _finish,
+                        child: const Text('Finish'),
+                      ),
+                    ],
+                    if (status == 'finished' && _capturedEvents.isNotEmpty)
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _reviewWorkflowDraft,
+                        icon: const Icon(Icons.auto_awesome_outlined),
+                        label: const Text('Review inferred workflow'),
+                      ),
                   ],
-                  if (status == 'recording' && _observerStarted) ...[
-                    OutlinedButton(
-                      onPressed: _busy ? null : _pause,
-                      child: const Text('Pause recording'),
+                ),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: LinearProgressIndicator(),
+                  ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
-                    FilledButton(
-                      onPressed: _busy ? null : _finish,
-                      child: const Text('Finish teaching'),
-                    ),
-                  ],
-                  if (status == 'paused') ...[
-                    FilledButton(
-                      onPressed: _busy ? null : _resume,
-                      child: const Text('Resume'),
-                    ),
-                    OutlinedButton(
-                      onPressed: _busy ? null : _finish,
-                      child: const Text('Finish'),
-                    ),
-                  ],
-                  if (status == 'finished' && _capturedEvents.isNotEmpty)
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _reviewWorkflowDraft,
-                      icon: const Icon(Icons.auto_awesome_outlined),
-                      label: const Text('Review inferred workflow'),
-                    ),
-                ]),
-                if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
-                if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                  ),
               ],
             ),
           ),
@@ -498,54 +882,21 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
 
         if (_observerStarted && _desktopObserver) ...[
           const SizedBox(height: 18),
-          Card(child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(children: [
-              Icon(Icons.open_in_browser, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 12),
-              const Expanded(child: Text('A visible Playwright browser window is open. Perform the task there; captured events will appear below.')),
-            ]),
-          )),
-        ],
-
-        if (_observerStarted && !_desktopObserver && _webViewController != null) ...[
-          const SizedBox(height: 18),
-          Text('Browser Observer', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 500,
-            child: Card(
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
                 children: [
-                  WebViewWidget(controller: _webViewController!),
-                  if (_pageProgress < 100 && _pageError == null)
-                    Align(
-                      alignment: Alignment.topCenter,
-                      child: LinearProgressIndicator(value: _pageProgress == 0 ? null : _pageProgress / 100),
+                  Icon(
+                    Icons.open_in_browser,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'A visible Playwright browser window is open. Perform the task there; captured events will appear below.',
                     ),
-                  if (_pageError != null)
-                    ColoredBox(
-                      color: Theme.of(context).colorScheme.surface,
-                      child: Center(child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.public_off_rounded, size: 42, color: Theme.of(context).colorScheme.primary),
-                            const SizedBox(height: 12),
-                            Text('This page could not be opened', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700), textAlign: TextAlign.center),
-                            const SizedBox(height: 8),
-                            const Text('Check the URL and connection, then retry. Some websites block embedded browsers.', textAlign: TextAlign.center),
-                            const SizedBox(height: 8),
-                            Text(_pageError!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor), textAlign: TextAlign.center),
-                            const SizedBox(height: 16),
-                            FilledButton.icon(onPressed: _retryPage, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry')),
-                          ]),
-                        ),
-                      )),
-                    ),
+                  ),
                 ],
               ),
             ),
@@ -554,9 +905,17 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
 
         if (session != null) ...[
           const SizedBox(height: 18),
-          Text('Captured events (${_capturedEvents.length})', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Captured events (${_capturedEvents.length})',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           if (_capturedEvents.isEmpty)
-            const Padding(padding: EdgeInsets.only(top: 12), child: Text('No events captured yet. Interact with the browser above.'))
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text(
+                'No events captured yet. Interact with the browser above.',
+              ),
+            )
           else
             ListView.builder(
               shrinkWrap: true,
@@ -566,9 +925,15 @@ class _TeachingScreenState extends ConsumerState<TeachingScreen> {
                 final item = _capturedEvents[index];
                 return Card(
                   child: ListTile(
-                    leading: CircleAvatar(child: Text('${item['sequence'] ?? index + 1}')),
-                    title: Text('${item['event_type'] ?? 'unknown'} · ${item['target']?['name'] ?? 'Unlabeled target'}'),
-                    subtitle: Text('${item['application_context']?['name'] ?? 'Unknown app'} · ${item['timestamp'] ?? ''}'),
+                    leading: CircleAvatar(
+                      child: Text('${item['sequence'] ?? index + 1}'),
+                    ),
+                    title: Text(
+                      '${item['event_type'] ?? 'unknown'} · ${item['target']?['name'] ?? 'Unlabeled target'}',
+                    ),
+                    subtitle: Text(
+                      '${item['application_context']?['name'] ?? 'Unknown app'} · ${item['timestamp'] ?? ''}',
+                    ),
                   ),
                 );
               },
@@ -589,8 +954,9 @@ class _TargetUrlDialog extends StatefulWidget {
 }
 
 class _TargetUrlDialogState extends State<_TargetUrlDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initialUrl);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialUrl,
+  );
   final _formKey = GlobalKey<FormState>();
 
   @override
@@ -601,41 +967,41 @@ class _TargetUrlDialogState extends State<_TargetUrlDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Enter URL to teach'),
-        content: Form(
-          key: _formKey,
-          child: TextFormField(
-            controller: _controller,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              labelText: 'Target URL',
-              hintText: 'https://example.com',
-            ),
-            validator: (value) => _normalizeWebsiteUrl(value ?? '') == null
-                ? 'Enter a valid website URL'
-                : null,
-          ),
+    title: const Text('Enter URL to teach'),
+    content: Form(
+      key: _formKey,
+      child: TextFormField(
+        controller: _controller,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        decoration: const InputDecoration(
+          border: OutlineInputBorder(),
+          labelText: 'Target URL',
+          hintText: 'https://example.com',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (_formKey.currentState?.validate() == true) {
-                Navigator.pop(
-                  context,
-                  _normalizeWebsiteUrl(_controller.text)!.toString(),
-                );
-              }
-            },
-            child: const Text('Start Observer'),
-          ),
-        ],
-      );
+        validator: (value) => _normalizeWebsiteUrl(value ?? '') == null
+            ? 'Enter a valid website URL'
+            : null,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (_formKey.currentState?.validate() == true) {
+            Navigator.pop(
+              context,
+              _normalizeWebsiteUrl(_controller.text)!.toString(),
+            );
+          }
+        },
+        child: const Text('Start Observer'),
+      ),
+    ],
+  );
 }
 
 Uri? _normalizeWebsiteUrl(String rawUrl) {

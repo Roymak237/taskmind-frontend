@@ -33,21 +33,21 @@ class WorkflowDraft {
   final DateTime updatedAt;
 
   factory WorkflowDraft.fromJson(Map<String, dynamic> json) => WorkflowDraft(
-        id: json['id'] as int,
-        sessionId: json['session_id'] as String,
-        status: json['status'] as String,
-        name: json['name'] as String,
-        description: json['description'] as String?,
-        platform: WorkflowPlatform.fromValue(json['platform'] as String),
-        applicationName: json['application_name'] as String,
-        steps: (json['steps'] as List<dynamic>)
-            .map((step) => InferredStep.fromJson(step as Map<String, dynamic>))
-            .toList(growable: false),
-        report: Map<String, dynamic>.from(json['report'] as Map),
-        workflowId: json['workflow_id'] as int?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-        updatedAt: DateTime.parse(json['updated_at'] as String),
-      );
+    id: json['id'] as int,
+    sessionId: json['session_id'] as String,
+    status: json['status'] as String,
+    name: json['name'] as String,
+    description: json['description'] as String?,
+    platform: WorkflowPlatform.fromValue(json['platform'] as String),
+    applicationName: json['application_name'] as String,
+    steps: (json['steps'] as List<dynamic>)
+        .map((step) => InferredStep.fromJson(step as Map<String, dynamic>))
+        .toList(growable: false),
+    report: Map<String, dynamic>.from(json['report'] as Map),
+    workflowId: json['workflow_id'] as int?,
+    createdAt: DateTime.parse(json['created_at'] as String),
+    updatedAt: DateTime.parse(json['updated_at'] as String),
+  );
 
   WorkflowDraft copyWith({
     String? name,
@@ -56,28 +56,28 @@ class WorkflowDraft {
     String? applicationName,
     List<InferredStep>? steps,
   }) => WorkflowDraft(
-        id: id,
-        sessionId: sessionId,
-        status: status,
-        name: name ?? this.name,
-        description: description ?? this.description,
-        platform: platform ?? this.platform,
-        applicationName: applicationName ?? this.applicationName,
-        steps: steps ?? this.steps,
-        report: report,
-        workflowId: workflowId,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-      );
+    id: id,
+    sessionId: sessionId,
+    status: status,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    platform: platform ?? this.platform,
+    applicationName: applicationName ?? this.applicationName,
+    steps: steps ?? this.steps,
+    report: report,
+    workflowId: workflowId,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+  );
 
   Map<String, dynamic> toUpdateJson() => {
-        'name': name,
-        'description': description,
-        'platform': platform.value,
-        'application_name': applicationName,
-        'steps': steps.map((step) => step.toJson()).toList(),
-        'report': report,
-      };
+    'name': name,
+    'description': description,
+    'platform': platform.value,
+    'application_name': applicationName,
+    'steps': steps.map((step) => step.toJson()).toList(),
+    'report': report,
+  };
 }
 
 @immutable
@@ -102,6 +102,7 @@ class InferredStep {
     this.eventTimestamp,
     this.pageUrl,
     this.reviewReason,
+    this.expectedResult,
   });
 
   final String stepKey;
@@ -123,32 +124,36 @@ class InferredStep {
   final String? pageUrl;
   final double confidence;
   final String? reviewReason;
+  final Map<String, dynamic>? expectedResult;
 
   factory InferredStep.fromJson(Map<String, dynamic> json) => InferredStep(
-        stepKey: json['step_key'] as String,
-        order: json['order'] as int,
-        action: WorkflowAction.fromValue(json['action'] as String),
-        target: json['target'] as String?,
-        targetRole: json['target_role'] as String?,
-        targetLabel: json['target_label'] as String?,
-        value: json['value'] as String?,
-        observedValue: json['observed_value'] as String?,
-        variableName: json['variable_name'] as String?,
-        isVariable: json['is_variable'] as bool? ?? false,
-        direction: json['direction'] as String?,
-        distance: json['distance'] as int?,
-        url: json['url'] as String?,
-        sourceEventIds: (json['source_event_ids'] as List<dynamic>? ?? const [])
-            .map((id) => id.toString())
-            .toList(growable: false),
-        eventSequence: json['event_sequence'] as int?,
-        eventTimestamp: json['event_timestamp'] == null
-            ? null
-            : DateTime.parse(json['event_timestamp'] as String),
-        pageUrl: json['page_url'] as String?,
-        confidence: (json['confidence'] as num).toDouble(),
-        reviewReason: json['review_reason'] as String?,
-      );
+    stepKey: json['step_key'] as String,
+    order: json['order'] as int,
+    action: WorkflowAction.fromValue(json['action'] as String),
+    target: json['target'] as String?,
+    targetRole: json['target_role'] as String?,
+    targetLabel: json['target_label'] as String?,
+    value: json['value'] as String?,
+    observedValue: json['observed_value'] as String?,
+    variableName: json['variable_name'] as String?,
+    isVariable: json['is_variable'] as bool? ?? false,
+    direction: json['direction'] as String?,
+    distance: json['distance'] as int?,
+    url: json['url'] as String?,
+    sourceEventIds: (json['source_event_ids'] as List<dynamic>? ?? const [])
+        .map((id) => id.toString())
+        .toList(growable: false),
+    eventSequence: json['event_sequence'] as int?,
+    eventTimestamp: json['event_timestamp'] == null
+        ? null
+        : DateTime.parse(json['event_timestamp'] as String),
+    pageUrl: json['page_url'] as String?,
+    confidence: (json['confidence'] as num).toDouble(),
+    reviewReason: json['review_reason'] as String?,
+    expectedResult: json['expected_result'] == null
+        ? null
+        : Map<String, dynamic>.from(json['expected_result'] as Map),
+  );
 
   InferredStep copyWith({
     int? order,
@@ -165,47 +170,53 @@ class InferredStep {
     int? distance,
     String? url,
     String? reviewReason,
+    Map<String, dynamic>? expectedResult,
+    bool clearExpectedResult = false,
   }) => InferredStep(
-        stepKey: stepKey,
-        order: order ?? this.order,
-        action: action ?? this.action,
-        target: target ?? this.target,
-        targetRole: targetRole ?? this.targetRole,
-        targetLabel: targetLabel ?? this.targetLabel,
-        value: value ?? this.value,
-        observedValue: observedValue ?? this.observedValue,
-        variableName: clearVariableName ? null : variableName ?? this.variableName,
-        isVariable: isVariable ?? this.isVariable,
-        direction: direction ?? this.direction,
-        distance: distance ?? this.distance,
-        url: url ?? this.url,
-        sourceEventIds: sourceEventIds,
-        eventSequence: eventSequence,
-        eventTimestamp: eventTimestamp,
-        pageUrl: pageUrl,
-        confidence: confidence,
-        reviewReason: reviewReason ?? this.reviewReason,
-      );
+    stepKey: stepKey,
+    order: order ?? this.order,
+    action: action ?? this.action,
+    target: target ?? this.target,
+    targetRole: targetRole ?? this.targetRole,
+    targetLabel: targetLabel ?? this.targetLabel,
+    value: value ?? this.value,
+    observedValue: observedValue ?? this.observedValue,
+    variableName: clearVariableName ? null : variableName ?? this.variableName,
+    isVariable: isVariable ?? this.isVariable,
+    direction: direction ?? this.direction,
+    distance: distance ?? this.distance,
+    url: url ?? this.url,
+    sourceEventIds: sourceEventIds,
+    eventSequence: eventSequence,
+    eventTimestamp: eventTimestamp,
+    pageUrl: pageUrl,
+    confidence: confidence,
+    reviewReason: reviewReason ?? this.reviewReason,
+    expectedResult: clearExpectedResult
+        ? null
+        : expectedResult ?? this.expectedResult,
+  );
 
   Map<String, dynamic> toJson() => {
-        'step_key': stepKey,
-        'order': order,
-        'action': action.value,
-        'target': target,
-        'target_role': targetRole,
-        'target_label': targetLabel,
-        'value': value,
-        'observed_value': observedValue,
-        'variable_name': variableName,
-        'is_variable': isVariable,
-        'direction': direction,
-        'distance': distance,
-        'url': url,
-        'source_event_ids': sourceEventIds,
-        'event_sequence': eventSequence,
-        'event_timestamp': eventTimestamp?.toIso8601String(),
-        'page_url': pageUrl,
-        'confidence': confidence,
-        'review_reason': reviewReason,
-      };
+    'step_key': stepKey,
+    'order': order,
+    'action': action.value,
+    'target': target,
+    'target_role': targetRole,
+    'target_label': targetLabel,
+    'value': value,
+    'observed_value': observedValue,
+    'variable_name': variableName,
+    'is_variable': isVariable,
+    'direction': direction,
+    'distance': distance,
+    'url': url,
+    'source_event_ids': sourceEventIds,
+    'event_sequence': eventSequence,
+    'event_timestamp': eventTimestamp?.toIso8601String(),
+    'page_url': pageUrl,
+    'confidence': confidence,
+    'review_reason': reviewReason,
+    'expected_result': expectedResult,
+  };
 }
