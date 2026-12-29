@@ -21,7 +21,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }
 
   Future<void> _load() async {
-    final loaded = await _repository.load();
+    var loaded = await _repository.load();
+    if (ApiConfig.shouldMigrateLegacyBackendUrl(loaded.backendUrl)) {
+      loaded = loaded.copyWith(backendUrl: '');
+      await _repository.save(loaded);
+    }
     state = loaded;
     ApiConfig.setRuntimeOverride(loaded.backendUrl);
     ref.invalidate(apiClientProvider);

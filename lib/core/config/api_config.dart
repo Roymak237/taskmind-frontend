@@ -8,6 +8,21 @@ class ApiConfig {
     _runtimeOverride = url.trim();
   }
 
+  static bool shouldMigrateLegacyBackendUrl(String url) {
+    if (!kReleaseMode ||
+        _compileOverride.trim().isEmpty ||
+        url.trim().isEmpty) {
+      return false;
+    }
+
+    final normalized = url.trim().replaceAll(r'\://', '://');
+    final host = Uri.tryParse(normalized)?.host.toLowerCase();
+    return host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '10.0.2.2' ||
+        host == '192.168.1.171';
+  }
+
   static String get baseUrl {
     if (_runtimeOverride.isNotEmpty) {
       return _runtimeOverride.trim().replaceAll(r'\://', '://');
